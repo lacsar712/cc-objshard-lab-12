@@ -6,6 +6,7 @@ from typing import Any
 
 from db import connect
 from services.shard_core import probe_manifest, session_decision
+from services.reopen_gate import state_snapshot as reopen_state_snapshot, triage_items as reopen_triage_items
 
 TABLES = [('buckets', 'bucket_book', '桶册登记'), ('sessions', 'shard_session', '分片会话'), ('parts', 'shard_part', '分片落盘'), ('etags', 'etag_chain', 'ETag链核验'), ('completes', 'merge_complete', '合并完成'), ('lifecycles', 'lifecycle_policy', '生命周期策略'), ('releases', 'outbound_sign', '出站签发')]
 BAD = ("缺口", "摘要不符", "尺寸越界", "已中止", "已过期")
@@ -36,6 +37,7 @@ def snapshot(ref: str = "") -> dict[str, Any]:
         "ref": ref,
         "pages": out,
         "rules": rules_bundle(),
+        "reopen": reopen_state_snapshot(),
         "readiness": {"summary_zh": "分片完整性链齐套概览", "checks": checks},
     }
 
@@ -114,6 +116,7 @@ def triage() -> dict[str, Any]:
     for entry in all_rule_entries():
         if entry.get("status") in {"草稿", "缺口", "失败"}:
             items.append({"kind": "规则提示", "ref": entry["slug"], "text": entry["hint"]})
+    items.extend(reopen_triage_items())
     return {"count": len(items), "items": items}
 
 

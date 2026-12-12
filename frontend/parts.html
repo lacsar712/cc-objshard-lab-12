@@ -27,6 +27,18 @@
       <div class="card-head"><h2>在册数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
+    <section class="card progress-card" id="progress-card" data-surface="parts">
+      <div class="card-head">
+        <h2>落盘进度对账 · 下一轮字节流写入准备态</h2>
+        <div class="row">
+          <button type="button" id="btn-progress-reconcile">对账刷新</button>
+          <span data-write-only><button type="button" id="btn-reopen-parts" class="btn-reopen" data-reopen-btn>同键申请重开</button></span>
+        </div>
+      </div>
+      <div id="parts-progress" class="progress-box">加载落盘进度…</div>
+      <pre id="parts-progress-out" class="mono"></pre>
+      <p class="muted">对账以会话主行为准，目标对象键 <code>reports/2026/daily.bin</code>（现行会话 SES-OK）：冷却剩余秒数未归零时，下一轮十六进制分片字节流写入准备态保持熄灭、绝不预亮；本页剩余秒数与分片会话列表、桶册登记策略附页取自同一冷却事实源，数值严格一致。</p>
+    </section>
     <section class="card">
       <h2>本页写入</h2>
       <form id="action-form" class="grid-form" data-write-only>

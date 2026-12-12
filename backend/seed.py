@@ -5,6 +5,7 @@ from pathlib import Path
 
 from auth import ensure_users
 from db import connect, ensure_db, now_iso
+from services.reopen_gate import seed_target_cooldown
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
@@ -31,6 +32,8 @@ def seed_data() -> None:
     with connect() as conn:
         count = conn.execute("SELECT COUNT(*) AS c FROM bucket_book").fetchone()["c"]
         if count:
+            # 旧库/重复启动：冷却表已由 ensure_db 补齐，缺档时补播但不重置倒计时
+            seed_target_cooldown()
             return
         ts = now_iso()
         buckets = [
@@ -94,3 +97,5 @@ def seed_data() -> None:
             ["OUT-OK", "MRG-OK", "值班员", "OPEN-1", "草稿", "种子：待签发", "seeder", ts, ts],
         )
         conn.commit()
+    # SES-OK 对应对象键进入防重放冷却倒计时（已存在冷却档则不重置）
+    seed_target_cooldown()

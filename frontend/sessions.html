@@ -27,6 +27,15 @@
       <div class="card-head"><h2>在册数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
+    <section class="card reopen-card" id="reopen-card" data-surface="sessions">
+      <div class="card-head">
+        <h2>重开会话 · 防重放冷却</h2>
+        <span data-write-only><button type="button" id="btn-reopen-session" class="btn-reopen" data-reopen-btn>重开同键会话</button></span>
+      </div>
+      <div id="reopen-cooldown" class="cooldown-box">加载冷却状态…</div>
+      <pre id="reopen-out" class="mono"></pre>
+      <p class="muted">SES-OK 对应对象键 reports/2026/daily.bin 的冷却倒计时未归零时，本列表重开入口整单驳回；剩余秒数与桶册登记策略附页、分片落盘进度页取自同一事实源，倒计时归零前三面一致锁定。</p>
+    </section>
     <section class="card">
       <h2>本页写入</h2>
       <form id="action-form" class="grid-form" data-write-only>

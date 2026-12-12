@@ -27,6 +27,15 @@
       <div class="card-head"><h2>在册数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
+    <section class="card reopen-card" id="policy-appendix" data-surface="buckets">
+      <div class="card-head">
+        <h2>桶册登记策略附页 · 同键重开槽位</h2>
+        <span data-write-only><button type="button" id="btn-reopen-bucket" class="btn-reopen" data-reopen-btn>策略附页放行重开</button></span>
+      </div>
+      <div id="policy-cooldown" class="cooldown-box">加载策略附页冷却状态…</div>
+      <pre id="policy-reopen-out" class="mono"></pre>
+      <p class="muted">策略附页为 SES-OK 同键对象 <code>reports/2026/daily.bin</code> 占用的新会话槽位受防重放冷却约束：剩余秒数大于零时重开整单驳回，不占槽位、不抬高桶册会话配额计数；剩余秒数与会话列表、分片落盘进度页取自同一冷却事实源，数值严格一致。</p>
+    </section>
     <section class="card">
       <h2>本页写入</h2>
       <form id="action-form" class="grid-form" data-write-only>

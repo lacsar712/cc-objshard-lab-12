@@ -6,6 +6,7 @@ from typing import Any
 
 from db import audit, connect, now_iso
 from services.policy import validate_status
+from services.reopen_gate import page_hint
 
 _NUM = ('quota_gb',)
 
@@ -107,6 +108,7 @@ def page_bundle() -> dict[str, Any]:
         "sample": rows[:3],
         "note": "桶册登记承接对象分片主链，下游联读走完整性门闩。",
         "key_field": "bucket_code",
+        "reopen": page_hint("buckets"),
     }
 
 def buck_check_01() -> str:

@@ -108,6 +108,35 @@ CREATE TABLE IF NOT EXISTS audit_log(
   actor TEXT,
   created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS reopen_cooldown(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  object_key TEXT NOT NULL UNIQUE,
+  bucket_code TEXT NOT NULL,
+  anchor_session_no TEXT,
+  cooldown_seconds REAL NOT NULL,
+  locked_at REAL NOT NULL,
+  unlock_at REAL NOT NULL,
+  state TEXT NOT NULL,
+  last_reopen_at REAL,
+  updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS reopen_event(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  object_key TEXT NOT NULL,
+  bucket_code TEXT,
+  endpoint TEXT,
+  result TEXT NOT NULL,
+  remaining_seconds REAL,
+  window_locked_at REAL,
+  window_unlock_at REAL,
+  session_id INTEGER,
+  session_no TEXT,
+  reason TEXT,
+  actor TEXT,
+  created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_shard_session_object_key ON shard_session(object_key);
+CREATE INDEX IF NOT EXISTS idx_reopen_event_key ON reopen_event(object_key, id);
 """
 
 
@@ -126,8 +155,16 @@ def now_iso() -> str:
 
 
 def connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(db_path())
+    conn = sqlite3.connect(db_path(), timeout=10.0)
     conn.row_factory = sqlite3.Row
+    # 冷却争用压测下多线程/多连接并发写：WAL + NORMAL 显著降低提交 fsync
+    # 阻塞，busy_timeout 让写锁等待而非立即报 locked。
+    try:
+        conn.execute("PRAGMA busy_timeout=5000")
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+    except sqlite3.DatabaseError:
+        pass
     return conn
 
 

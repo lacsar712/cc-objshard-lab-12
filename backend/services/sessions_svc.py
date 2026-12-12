@@ -6,6 +6,7 @@ from typing import Any
 
 from db import audit, connect, now_iso
 from services.policy import validate_status
+from services.reopen_gate import guard_generic_create, page_hint
 
 _NUM = ('part_size', 'declared_parts')
 
@@ -38,6 +39,8 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
                 data[key] = float(data[key])
             except (TypeError, ValueError) as exc:
                 raise ValueError(f"{key}须为数字") from exc
+    # 防重放冷却：同一对象键剩余秒数 > 0 时，通用写入口同样整单驳回
+    guard_generic_create(data.get("object_key"))
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or "system"
@@ -107,6 +110,7 @@ def page_bundle() -> dict[str, Any]:
         "sample": rows[:3],
         "note": "分片会话承接对象分片主链，下游联读走完整性门闩。",
         "key_field": "session_no",
+        "reopen": page_hint("sessions"),
     }
 
 def sess_check_01() -> str:

@@ -1,7 +1,10 @@
-/* 分片完整性台 · 桶册登记 */
+/* 分片完整性台 · 桶册登记（含桶册登记策略附页 · 同键重开槽位） */
 (function () {
   const api = "/api/buckets";
   const title = "桶册登记";
+  const TARGET_KEY = "reports/2026/daily.bin";
+  let cooldownPoll = null;
+
   async function refresh() {
     const rows = await OS.get(api);
     OS.renderTable(document.getElementById("data-table"), rows.items || [], ["id", "status", "bucket_code"]);
@@ -34,6 +37,33 @@
       } catch (ex) { OS.flash(ex, true); }
     };
 
+    // 桶册登记策略附页：与分片会话列表共用同一冷却事实源，但走本页路由
+    const reopenBtn = document.getElementById("btn-reopen-bucket");
+    const outEl = document.getElementById("policy-reopen-out");
+    OS.bindReopenButton(reopenBtn, {
+      url: "/api/buckets/reopen",
+      key: TARGET_KEY,
+      bucket: "BKT-HOT",
+      out: outEl,
+      after: async () => {
+        await refresh();
+        if (cooldownPoll) await cooldownPoll.refresh();
+      }
+    });
+    cooldownPoll = OS.startCooldownPoll(document.getElementById("policy-cooldown"), {
+      key: TARGET_KEY,
+      surface: "buckets",
+      onView: (view) => {
+        const locked = !!view.cooldown_locked;
+        const readonly = OS.user && OS.user.role !== "dispatcher";
+        if (reopenBtn) {
+          reopenBtn.disabled = locked || !!readonly;
+          reopenBtn.textContent = locked
+            ? "策略附页重开被冷却锁定 · 剩余 " + view.remaining_seconds + " 秒"
+            : "策略附页放行重开（冷却已归零）";
+        }
+      }
+    });
   }
   function start() {
     bind();

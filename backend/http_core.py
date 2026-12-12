@@ -6,12 +6,14 @@ import json
 from importlib import import_module
 from pathlib import Path
 import os
+from urllib.parse import unquote_plus
 
 from auth import ensure_users, login, user_of
 from db import ensure_db
 from seed import seed_data
 from session_util import COOKIE, current_user, require_login, require_write
 from services.policy import policy_bundle
+from services import reopen_gate
 
 FRONTEND = Path(os.environ.get("LAB_FRONTEND") or str(Path(__file__).resolve().parents[1] / "frontend"))
 
@@ -65,7 +67,9 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
         for part in qs.split("&"):
             if "=" in part:
                 key, value = part.split("=", 1)
-                req.query[key] = value
+                # 前端对对象键做 encodeURIComponent（/ -> %2F），必须解码，
+                # 否则会按编码后的键查不到冷却档而错误回退为“归零可重开”。
+                req.query[unquote_plus(key)] = unquote_plus(value)
 
     if method == "GET" and path == "/login":
         return _finish(html_bytes("login.html"))
@@ -101,6 +105,61 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
         except PermissionError:
             return _finish(json_bytes({"error": "未登录"}, 401))
         return _finish(json_bytes(policy_bundle()))
+
+    # ---- 防重放冷却：分片会话 / 桶册策略附页 / 分片落盘进度 三面共用 ----
+    _cooldown_get_routes = {
+        "/api/reopen/state": "state",
+        "/api/reopen/status": "status",
+        "/api/sessions/cooldown": "status",
+        "/api/buckets/cooldown": "status",
+        "/api/reopen/progress": "progress",
+        "/api/parts/progress": "progress",
+        "/api/reopen/reconcile": "reconcile",
+    }
+    if method == "GET" and path in _cooldown_get_routes:
+        try:
+            require_login(req)
+        except PermissionError:
+            return _finish(json_bytes({"error": "未登录"}, 401))
+        kind = _cooldown_get_routes[path]
+        key = str(req.query.get("object_key") or "")
+        if kind == "state":
+            data = reopen_gate.state_snapshot(key)
+        elif kind == "progress":
+            data = reopen_gate.progress_snapshot(key or reopen_gate.SEED_OBJECT_KEY)
+        elif kind == "reconcile":
+            data = reopen_gate.reconcile_report(key or reopen_gate.SEED_OBJECT_KEY)
+        else:
+            data = reopen_gate.target_view(key or reopen_gate.SEED_OBJECT_KEY)
+        return _finish(json_bytes(data))
+
+    _reopen_post_routes = {
+        "/api/reopen/open",
+        "/api/reopen",
+        "/api/sessions/reopen",
+        "/api/buckets/reopen",
+        "/api/parts/reopen",
+        "/api/shard/reopen",
+    }
+    if method == "POST" and path in _reopen_post_routes:
+        try:
+            user = require_write(req)
+        except PermissionError as exc:
+            return _finish(json_bytes({"error": str(exc)}, 403))
+        payload = body or {}
+        try:
+            result = reopen_gate.reopen(
+                payload.get("bucket") or payload.get("bucket_code"),
+                payload.get("object_key"),
+                actor=user["username"],
+                endpoint=path,
+                payload=payload,
+            )
+        except Exception as exc:  # 临界区意外异常不得伪装成业务成功
+            return _finish(json_bytes({"status": "失败", "code": "REOPEN_ERROR", "reason": "重开处理异常：" + str(exc)}, 500))
+        # 业务驳回沿用 /api/shard/* 约定：HTTP 200 + body.status=失败，
+        # 结构化载荷中带 code/remaining_seconds/reason 供三面一致渲染。
+        return _finish(json_bytes(result))
 
     from services import GATE_MOD
 
@@ -213,6 +272,8 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             svc = import_module(f"services.{modname}")
             try:
                 item = svc.create_item(body or {}, user["username"])
+            except reopen_gate.CooldownRejected as exc:
+                return _finish(json_bytes(exc.payload, 409))
             except ValueError as exc:
                 return _finish(json_bytes({"error": str(exc)}, 400))
             return _finish(json_bytes({"item": item}))

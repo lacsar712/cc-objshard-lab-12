@@ -120,3 +120,68 @@ th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; f
   .os-top { justify-content: flex-start; }
   .os-top button { margin-left: 0; }
 }
+
+/* ---- 防重放冷却三面一致性组件（objshard-12） ---- */
+.btn-reopen, #btn-progress-reconcile {
+  cursor: pointer;
+  background: var(--indigo);
+  color: #eef2ff;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 10px;
+}
+.btn-reopen:disabled, #btn-progress-reconcile:disabled {
+  cursor: not-allowed;
+  background: #a5b4fc;
+  color: #eef2ff;
+}
+.cooldown-box {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  background: #f8fafc;
+}
+.cooldown-box.is-locked { border-color: #fda4af; background: #fff1f2; }
+.cooldown-box.is-open { border-color: #86efac; background: #f0fdf4; }
+.cooldown-line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.cooldown-count { font-size: .95rem; font-weight: 700; color: var(--indigo-d); }
+.cooldown-box.is-locked .cooldown-count { color: var(--danger); }
+.cooldown-count b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.cooldown-anchor { font-size: .85rem; }
+.cooldown-reason { margin: 8px 0 0; font-size: .86rem; line-height: 1.5; color: #3730a3; }
+.cooldown-box.is-locked .cooldown-reason { color: #9f1239; }
+.progress-box {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  background: #f8fafc;
+}
+.progress-box.is-locked { border-color: #fda4af; background: #fff1f2; }
+.progress-box.is-prelit { border-color: #86efac; background: #f0fdf4; }
+.progress-track {
+  height: 12px;
+  border-radius: 999px;
+  background: #e0e7ff;
+  overflow: hidden;
+  margin: 10px 0 6px;
+}
+.progress-bar {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4f46e5, #22d3ee);
+  transition: width .3s ease;
+}
+.progress-meta { margin: 4px 0; font-size: .85rem; }
+.next-round { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+#reopen-card table .btn-row-reopen {
+  padding: 4px 10px;
+  font-size: .8rem;
+  border-radius: 8px;
+  background: var(--indigo);
+  color: #eef2ff;
+  border: none;
+  cursor: pointer;
+}
+#reopen-card table .btn-row-reopen:disabled { background: #a5b4fc; cursor: not-allowed; }
